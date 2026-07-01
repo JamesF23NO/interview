@@ -1,0 +1,58 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        Int      @id @default(autoincrement())
+  username  String   @unique
+  balance   Float    @default(0)
+  createdAt DateTime @default(now())
+  bets      Bet[]
+  ledgers   Ledger[]
+}
+
+model Bet {
+  id        Int         @id @default(autoincrement())
+  userId    Int
+  gameId    String
+  amount    Float
+  status    String      @default("PLACED") // PLACED, SETTLED, CANCELLED
+  result    String?     // WIN, LOSE (nullable, set on settlement)
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+  user      User        @relation(fields: [userId], references: [id])
+  ledgers   Ledger[]
+
+  @@index([userId])
+  @@index([status])
+}
+
+model Ledger {
+  id             Int      @id @default(autoincrement())
+  userId         Int
+  type           String   // DEPOSIT, BET_DEBIT, BET_CREDIT, BET_REFUND
+  amount         Float
+  betId          Int?
+  idempotencyKey String?
+  createdAt      DateTime @default(now())
+  user           User     @relation(fields: [userId], references: [id])
+  bet            Bet?     @relation(fields: [betId], references: [id])
+
+  @@index([userId])
+  @@index([type])
+  @@index([idempotencyKey])
+}
+
+model IdempotencyRecord {
+  id        Int      @id @default(autoincrement())
+  key       String   @unique
+  response  String   // JSON string of the original response
+  createdAt DateTime @default(now())
+
+  @@index([key])
+}
